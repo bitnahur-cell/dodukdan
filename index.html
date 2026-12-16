@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>도둑단 출석부</title>
+<meta name="claude:search" content="뱀피르 클랜의 주간 출석부. 수요일부터 화요일까지의 주간 달력에 클랜 컨텐츠와 매일 게헨나 일정을 보여주고, 클랜원이 컨텐츠를 마친 뒤 요일별로 체크한다. 2주마다 돌아오는 셔플(쟁탈전) 주간을 자동으로 표시하고, 게헨나 보스를 시간대별로 체크하며, 주간 현황표와 카톡 공유용 요약 복사를 제공한다. 게임 길드 출석부, 레이드 일정표와 비슷하다.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0d0f16);--ink:light-dark(#151823,#eef0f6);--mut:light-dark(#6b7080,#9298a8);--card:light-dark(#f4f4f7,#161923);--line:light-dark(#e2e3ea,#282c38);--acc:#d3203b;--soft:light-dark(#fdf0f2,#2a141a);--sat:light-dark(#2563d9,#6b9bf2);--sun:light-dark(#d3203b,#f2607a);--wine:#23101a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Pretendard,"Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--sat);outline-offset:2px}
+.wrap{max-width:1180px;margin:0 auto;padding:0 16px}
+.scroll{overflow-x:auto}.y{color:var(--acc);font-weight:800}
+.note{margin:16px 0;padding:12px 14px;border-radius:12px;background:var(--card);font-size:14px;color:var(--mut)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+header{background:var(--wine);color:#fff;padding:24px 0 0}
+.top{display:flex;flex-wrap:wrap;gap:14px 20px;align-items:flex-end;justify-content:space-between}
+h1{margin:0;font-size:clamp(30px,5vw,42px);line-height:1.05;font-weight:800;letter-spacing:-.02em}
+.sub{margin:8px 0 0;color:#e6c3cb;font-size:14px}
+.wk{display:flex;align-items:center;gap:6px}
+.wk button,.me select{height:44px;border-radius:10px;border:1px solid #ffffff38;background:#ffffff14;color:#fff}
+.wk button{width:44px;font-size:20px}
+.wk b{font-size:20px;min-width:8.5em;text-align:center;font-variant-numeric:tabular-nums}
+.bar2{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;margin-top:16px}
+.me{display:flex;align-items:center;gap:10px;font-size:14px;color:#e6c3cb}
+.me select{padding:0 12px;font-size:16px;min-width:10em}.me select option{color:#151823;background:#fff}
+.shf{font-size:13px;font-weight:700;padding:6px 12px;border-radius:99px;background:#ffffff1f;color:#e6c3cb}
+.shf.on{background:var(--acc);color:#fff}
+nav{display:flex;gap:4px;margin-top:18px;overflow-x:auto}
+nav button{flex:none;height:46px;padding:0 18px;border:0;border-radius:12px 12px 0 0;background:transparent;color:#e6c3cb;font-weight:600}
+nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+</style>
+<header><div class="wrap">
+  <div class="top">
+    <div><h1>도둑단 출석부</h1><p class="sub">다미르3</p></div>
+    <div class="wk"><button id="prev" aria-label="이전 주">‹</button><b id="wkl"></b><button id="next" aria-label="다음 주">›</button></div>
+  </div>
+  <div class="bar2">
+    <div class="me"><label for="who">내 이름</label><select id="who"><option value="">불러오는 중…</option></select></div>
+    <span class="shf" id="shf"></span>
+  </div>
+  <nav role="tablist">
+    <button role="tab" data-t="cal" aria-selected="true">주간 달력</button>
+    <button role="tab" data-t="check" aria-selected="false">출석 체크</button>
+    <button role="tab" data-t="boss" aria-selected="false">게헨나 보스</button>
+    <button role="tab" data-t="sum" aria-selected="false">주간 현황</button>
+    <button role="tab" data-t="mem" aria-selected="false">멤버 관리</button>
+  </nav>
+</div></header>
+
+<style>
+.cal{width:100%;min-width:760px;border-collapse:separate;border-spacing:4px;margin:18px 0 6px;table-layout:fixed}
+.cal th{font-size:14px;font-weight:700;padding:10px 4px;border-radius:10px;background:#3a3f4e;color:#fff}
+.cal th.sat{background:var(--sat)}.cal th.sun{background:var(--sun)}.cal th.today{outline:3px solid var(--acc);outline-offset:1px}
+.cal th small{display:block;font-size:12px;font-weight:500;opacity:.85}
+.cal td{height:62px;padding:6px;border-radius:10px;background:var(--card);text-align:center;vertical-align:middle;font-size:13px;line-height:1.35}
+.cal td.t{width:64px;background:transparent;font-weight:800;color:var(--mut);font-variant-numeric:tabular-nums}
+.cal td.e{background:transparent;border:1px dashed var(--line)}
+.cal td.g{color:var(--mut)}
+.cal td.c{background:var(--soft);color:var(--acc);font-weight:700}
+.cal td.w{background:var(--acc);color:#fff;font-weight:700}
+.cal td b{display:block;font-size:14px}
+.legend{font-size:14px;color:var(--mut);margin:6px 0 0}
+.dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin:0 4px 0 10px;vertical-align:-1px}
+</style>
+<main class="wrap">
+<p id="status" class="note" hidden></p>
+<section id="p-cal" role="tabpanel"></section>
+
+<style>
+.sumline{margin:22px 0 0;font-size:17px}
+.days{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:14px;margin:16px 0}
+.day{background:var(--card);border-radius:16px;padding:16px 16px 6px;border:2px solid transparent}
+.day.today{border-color:var(--acc)}
+.dh{display:flex;align-items:baseline;gap:8px;margin-bottom:8px}
+.dh b{font-size:30px;line-height:1;font-weight:800}.dh span{font-weight:700}
+.tag{font-style:normal;font-size:12px;padding:3px 9px;border-radius:99px;background:var(--line);color:var(--ink)}
+.dh .tag:first-of-type{margin-left:auto}.tag.now,.tag.war{background:var(--acc);color:#fff}
+.sat .dh,.dsel .sat small{color:var(--sat)}.sun .dh,.dsel .sun small{color:var(--sun)}
+.row{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.row .tx{flex:1}.row small{display:block;color:var(--mut);font-size:13px}.row strong{font-size:17px;white-space:nowrap;word-break:keep-all}
+.row.war strong{color:var(--acc)}
+.cnt{font-size:13px;color:var(--mut);white-space:nowrap}
+.ck{flex:none;width:46px;height:46px;border-radius:12px;border:2px solid var(--line);background:var(--bg);display:grid;place-items:center;transition:.15s}
+.ck svg{width:24px;height:24px;opacity:0}
+.ck[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}.ck[aria-pressed=true] svg{opacity:1}
+.tms{display:flex;gap:6px}
+.tm{height:44px;width:58px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);font-size:14px;font-weight:700;position:relative}
+.tm.clan{border-color:var(--acc);color:var(--acc)}
+.tm sup{position:absolute;top:-7px;right:-6px;min-width:20px;height:20px;padding:0 5px;border-radius:99px;background:var(--ink);color:var(--bg);font-size:11px;line-height:20px}
+.tm[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+span.tm{visibility:hidden}
+.lnk{display:block;border:0;background:none;padding:2px 0;color:var(--sat);font-size:13px;font-weight:600;text-decoration:underline;white-space:nowrap}
+</style>
+<section id="p-check" role="tabpanel" hidden></section>
+
+<style>
+.dsel{display:flex;gap:6px;overflow-x:auto;margin:22px 0 8px;padding-bottom:4px}
+.dsel button{flex:none;width:58px;height:62px;border-radius:12px;border:1px solid var(--line);background:var(--bg);display:grid;place-content:center;line-height:1.2;font-weight:700;font-size:18px}
+.dsel small{font-size:12px;color:var(--mut);font-weight:600}
+.dsel button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.dsel button[aria-pressed=true] small{color:inherit}
+.zone{margin:20px 0}
+.zone h3{font-size:16px;margin:0 0 4px;display:flex;gap:8px;align-items:baseline}
+.zone h3 small{font-size:13px;color:var(--mut);font-weight:500}
+.boss{display:grid;grid-template-columns:3.4em minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.lv{font-size:13px;color:var(--mut);font-variant-numeric:tabular-nums}
+.bn{font-weight:600}.st{color:#e0a100;font-size:12px;margin-left:5px}
+.zn{display:block;font-size:12px;color:var(--mut);font-weight:500}
+.three .bn{color:var(--acc)}
+@media(max-width:420px){.tm{width:50px}.boss{grid-template-columns:minmax(0,1fr) auto}.lv{display:none}}
+</style>
+<section id="p-boss" role="tabpanel" hidden></section>
+
+<style>
+.stats{display:flex;flex-wrap:wrap;gap:12px;margin:22px 0 0}
+.stat{background:var(--card);border-radius:14px;padding:14px 18px;flex:1 1 150px}
+.stat b{display:block;font-size:30px;line-height:1.1;font-weight:800}.stat span{font-size:13px;color:var(--mut)}
+.act{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 12px}
+.btn{height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:600}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.sum{border-collapse:collapse;width:100%;font-size:14px}
+.sum th,.sum td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:center;white-space:nowrap}
+.sum th{font-size:12px;color:var(--mut);font-weight:600;line-height:1.3}
+.sum td:first-child,.sum th:first-child{text-align:left;position:sticky;left:0;background:var(--bg);font-weight:600}
+.o{color:var(--acc);font-size:16px}.x0{color:var(--line)}
+.pb{display:inline-block;width:64px;height:8px;border-radius:9px;background:var(--line);overflow:hidden;vertical-align:middle;margin-right:6px}
+.pb i{display:block;height:100%;background:var(--acc)}
+.sum tfoot td{font-weight:700;border-bottom:0}
+textarea{width:100%;min-height:180px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:12px;font:14px/1.5 inherit;color:inherit}
+</style>
+<section id="p-sum" role="tabpanel" hidden>
+  <div class="stats" id="stats"></div>
+  <div class="act"><button class="btn pri" id="copy">카톡 공유용 요약 복사</button></div>
+  <textarea id="copybox" hidden aria-label="복사할 요약"></textarea>
+  <div class="scroll" id="tbl"></div>
+</section>
+
+<style>
+.add{display:flex;gap:8px;margin:22px 0 8px}
+.add input{flex:1;height:46px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 14px;font-size:16px}
+.hint{font-size:13px;color:var(--mut);margin:0 0 16px}
+.mlist{list-style:none;padding:0;margin:0 0 30px;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr));gap:8px}
+.mlist li{display:flex;align-items:center;justify-content:space-between;gap:6px;background:var(--card);border-radius:10px;padding:3px 3px 3px 14px;font-weight:600}
+.del{height:40px;min-width:40px;border:0;border-radius:8px;background:transparent;color:var(--mut);font-size:14px}
+.del.sure{background:var(--acc);color:#fff;padding:0 10px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-size:14px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s;max-width:calc(100% - 32px)}
+.toast.on{opacity:1}
+</style>
+<section id="p-mem" role="tabpanel" hidden>
+  <form class="add" id="addf"><input id="nm" placeholder="닉네임 입력 (쉼표로 여러 명)" autocomplete="off" aria-label="추가할 멤버 닉네임"><button class="btn pri">추가</button></form>
+  <p class="hint" id="mcount"></p>
+  <ul class="mlist" id="mlist"></ul>
+</section>
+</main>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+/* GitHub Pages 등 claude.ai 밖에서 쓸 때: Google Apps Script 웹 앱 주소를 넣으면 클랜원 모두가 같은 데이터를 봅니다. 비워 두면 이 브라우저에만 저장됩니다. */
+const CONFIG={SCRIPT_URL:''};
+</script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const DAYS=['수','목','금','토','일','월','화'];
+const TAGS={3:'바이트',4:'도둑단'};
+const SHUFFLE_BASE=new Date(2026,11,23); // 셔플(쟁탈전) 주간 기준: 12.23 주, 2주 간격
+/* 요일별 항목. g=게헨나 시간대, clan=클랜 컨텐츠(출석 대상), war=셔플 주간에만 */
+const EXTRA={
+  0:[{k:'wed',t:'광휘보스',h:'21:30',clan:1,o:2130}],
+  2:[{k:'fri',t:'성은보스',h:'21:30',clan:1,o:2130}],
+  3:[{k:'sat1',t:'점령전',h:'20:30',clan:1,o:2030},{k:'sat_war',t:'쟁탈전 전초전',h:'21:30',war:1,o:2130},{k:'sat3',t:'에노크',h:'22:00',clan:1,o:2200}],
+  4:[{k:'sun1',t:'클랜임무',h:'20:00 월보 후',clan:1,o:2000},{k:'sun2',t:'성물방어전',h:'클랜임무 후',clan:1,o:2010},{k:'sun_war',t:'쟁탈전 결승전',h:'21:30',war:1,o:2130}]};
+const G21={3:'sat2',4:'sun3'};
+const ITEMS=[];
+for(let d=0;d<7;d++){
+  ITEMS.push({k:`g${d}_13`,d,t:'게헨나',h:'13:00',g:13,o:1300},{k:G21[d]||`g${d}_21`,d,t:'게헨나',h:'21:00',g:21,clan:G21[d]?1:0,o:2100});
+  for(const x of EXTRA[d]||[])ITEMS.push({...x,d});
+}
+ITEMS.sort((a,b)=>a.d-b.d||a.o-b.o);
+const ZONES=[
+  {z:'3구역',b:[[110,'무쇠의 바르젤린',2],[120,'강철의 라파',2],[126,'황동의 팔리츠',2]]},
+  {z:'2구역',b:[[68,'보르카',1],[80,'요그라',1],[72,'사도카심',2],[64,'에크론',1],[88,'세브',1],[84,'사도 레물루스',2],[76,'쿠르젤',1],[92,'미로프',1],[96,'사도 게르텐',2]]},
+  {z:'1구역 하층',b:[[60,'아르토',1],[62,'수호수 크발칸',2],[60,'엘리고',1],[0,'수호수 베헤르드',2],[60,'루셈',1],[62,'수호수 가조트',2]]},
+  {z:'4구역',b:[[132,'백은의 쿠르간',2],[136,'진흥의 카즈마르',2]]}];
+const FIELD=[{id:'f0',lv:100,n:'잊혀진 군주 에노크',z:'2구역'},{id:'f1',lv:130,n:'불꽃의 대장장이 마슈미드',z:'3구역'}];
+const SLOTS={1:[13,17,21],2:[13,21]},HOURS=[13,17,21];
+const CK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const md=d=>`${d.getMonth()+1}.${d.getDate()}`;
+const addD=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const wkStart=d=>{const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()-((x.getDay()+4)%7));return x};
+
+let start=wkStart(new Date()),wk=ymd(start);
+let members=[],att={},store=null,unsubAtt=null,loadedM=false;
+let me='';try{me=localStorage.getItem('vamp_me')||''}catch(e){}
+let tab='cal';
+const isShuffle=()=>{const w=Math.round((start-SHUFFLE_BASE)/(7*864e5));return ((w%2)+2)%2===0};
+const active=()=>{const s=isShuffle();return ITEMS.filter(i=>!i.war||s)};
+const clanItems=()=>active().filter(i=>i.clan||i.war);
+const todayIdx=()=>{const s=wkStart(new Date());return ymd(s)===wk?Math.round((new Date(new Date().toDateString())-s)/864e5):-1};
+let bday=todayIdx()>=0?todayIdx():3;
+const nameOf=id=>members.find(m=>m.id===id)?.name||'';
+const isMe=()=>members.some(m=>m.id===me);
+
+let tt;
+function flash(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),2200)}
+function status(t){const e=$('#status');e.textContent=t;e.hidden=!t}
+
+/* ---- 저장소: claude.ai 공유 DB / Google Apps Script / 이 브라우저 ---- */
+const ls={get(k,f){try{return JSON.parse(localStorage.getItem(k))??f}catch(e){return f}},put(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+function makeLocal(){return{
+  members(cb){cb(ls.get('vamp_members',[]))},
+  att(w,cb){cb(ls.get('vamp_att_'+w,{}))},
+  saveAtt(w,id,data){const a=ls.get('vamp_att_'+w,{});a[id]=data;ls.put('vamp_att_'+w,a);return Promise.resolve()},
+  saveMember(m){const a=ls.get('vamp_members',[]).filter(x=>x.id!==m.id);a.push(m);ls.put('vamp_members',a);setMembers(a);return Promise.resolve()},
+  delMember(id){const a=ls.get('vamp_members',[]).filter(x=>x.id!==id);ls.put('vamp_members',a);setMembers(a);return Promise.resolve()}}}
+function makeDb(db){return{
+  members(cb,err){return db.collection('members').onSnapshot(s=>cb(s.docs.map(d=>({...d.data(),id:d.id}))),err)},
+  att(w,cb,err){return db.collection(`weeks/${w}/att`).onSnapshot(s=>{const o={};for(const d of s.docs)o[d.id]=d.data();cb(o)},err)},
+  saveAtt(w,id,data){return db.doc(`weeks/${w}/att/${id}`).set(data)},
+  saveMember(m){return db.doc('members/'+m.id).set({name:m.name})},
+  delMember(id){return db.doc('members/'+id).delete()}}}
+function makeGas(url){
+  const get=q=>fetch(url+'?'+new URLSearchParams(q)).then(r=>r.json());
+  const post=b=>fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(b)}).then(r=>r.json()).then(j=>{if(!j.ok)throw new Error(j.error||'fail');return j});
+  const poll=(fn,cb,err)=>{let stop=false;const run=()=>fn().then(x=>{if(!stop)cb(x)}).catch(e=>{if(!stop&&err)err(e)});run();const t=setInterval(run,20000);return()=>{stop=true;clearInterval(t)}};
+  let mcb=null;
+  return{
+    members(cb,err){mcb=cb;return poll(()=>get({a:'members'}).then(j=>j.items),cb,err)},
+    att(w,cb,err){return poll(()=>get({a:'att',w}).then(j=>j.items),cb,err)},
+    saveAtt(w,id,data){return post({a:'setAtt',w,id,data})},
+    saveMember(m){return post({a:'setMember',id:m.id,name:m.name}).then(()=>get({a:'members'})).then(j=>mcb&&mcb(j.items))},
+    delMember(id){return post({a:'delMember',id}).then(()=>get({a:'members'})).then(j=>mcb&&mcb(j.items))}}}
+const onErr=()=>status('데이터를 불러오지 못했어요. 연결이나 접근 권한을 확인해 주세요.');
+function setMembers(a){members=[...a].sort((x,y)=>x.name.localeCompare(y.name,'ko'));loadedM=true;render()}
+
+const q={};
+function save(id){
+  const w=wk,key=w+'|'+id,s=q[key]||(q[key]={busy:false,dirty:false});
+  if(s.busy){s.dirty=true;return}
+  s.busy=true;
+  store.saveAtt(w,id,att[id]).catch(()=>flash('저장 실패 · 연결이나 권한을 확인하세요')).finally(()=>{s.busy=false;if(s.dirty&&w===wk){s.dirty=false;save(id)}});
+}
+function subAtt(){
+  if(typeof unsubAtt==='function')unsubAtt();
+  att={};render();
+  unsubAtt=store.att(wk,o=>{
+    const keep={};
+    for(const k in q){const [w,id]=k.split('|');if(w===wk&&(q[k].busy||q[k].dirty)&&att[id])keep[id]=att[id]}
+    att={...o,...keep};render();
+  },onErr);
+}
+function toggle(kind,key){
+  if(!isMe()){flash('먼저 상단에서 내 이름을 선택하세요');$('#who').focus();return}
+  const cur=att[me]||{};
+  const nx={name:nameOf(me),c:{...(cur.c||{})},b:{...(cur.b||{})},at:Date.now()};
+  if(nx[kind][key])delete nx[kind][key];else nx[kind][key]=true;
+  att={...att,[me]:nx};render();save(me);
+}
+const cnt=k=>members.filter(m=>att[m.id]?.c?.[k]).length;
+
+/* ---- 주간 달력 ---- */
+function rCal(){
+  const ti=todayIdx(),sh=isShuffle();
+  const ROWS=[['13:00',d=>({c:'g',x:'게헨나<b>1·2성</b>'})],
+    ['17:00',d=>({c:'g',x:'게헨나<b>1성</b>'})],
+    ['20:00',d=>d===4?{c:'c',x:'월보 →<br>클랜임무 →<br>성물방어전'}:null],
+    ['20:30',d=>d===3?{c:'c',x:'<b>점령전</b>'}:null],
+    ['21:00',d=>G21[d]?{c:'c',x:'<b>게헨나</b>클랜'}:{c:'g',x:'게헨나<b>1·2성</b>'}],
+    ['21:30',d=>d===0?{c:'c',x:'<b>광휘보스</b>'}:d===2?{c:'c',x:'<b>성은보스</b>'}:sh&&d===3?{c:'w',x:'<b>쟁탈전</b>전초전'}:sh&&d===4?{c:'w',x:'<b>쟁탈전</b>결승전'}:null],
+    ['22:00',d=>d===3?{c:'c',x:'<b>에노크 · 마슈미드</b>3성'}:null]];
+  $('#p-cal').innerHTML=`<div class="scroll"><table class="cal"><thead><tr><th style="background:transparent"></th>${DAYS.map((n,i)=>`<th class="${i===3?'sat':i===4?'sun':''} ${i===ti?'today':''}">${n} ${addD(start,i).getDate()}<small>${TAGS[i]||md(addD(start,i))}</small></th>`).join('')}</tr></thead>
+  <tbody>${ROWS.map(([t,f])=>`<tr><td class="t">${t}</td>${DAYS.map((_,d)=>{const v=f(d);return v?`<td class="${v.c}">${v.x}</td>`:'<td class="e"></td>'}).join('')}</tr>`).join('')}</tbody></table></div>
+  <p class="legend"><span class="dot" style="background:var(--soft);outline:1px solid var(--acc);margin-left:0"></span>클랜 컨텐츠(출석 대상)<span class="dot" style="background:var(--acc)"></span>셔플(쟁탈전)<span class="dot" style="background:var(--card)"></span>게헨나 필드 보스 · ${sh?'이번 주는 <b class="y">셔플 주간</b>이에요.':'셔플은 2주마다 돌아와요. 다음 셔플: '+md(addD(start,7))+' 주'}</p>
+  <p class="note">게헨나 출현: 1성 13·17·21시, 2성 13·21시, 3성 토요일 22시 · 매주 공통 20:00 월보 → 클랜 임무 → 성물 방어전</p>`;
+}
+
+/* ---- 출석 체크 ---- */
+function rCheck(){
+  const mine=isMe()?att[me]?.c||{}:{},cl=clanItems(),n=cl.filter(c=>mine[c.k]).length,ti=todayIdx();
+  const gn=active().filter(i=>i.g&&mine[i.k]).length;
+  $('#p-check').innerHTML=`
+  <p class="sumline">${isMe()?`<b>${esc(nameOf(me))}</b>님 이번 주 클랜 출석 <b class="y">${n}</b> / ${cl.length} · 게헨나 ${gn}회`:'상단에서 <b>내 이름</b>을 선택하면 체크할 수 있어요. 이름이 없으면 <b>멤버 관리</b>에서 추가하세요.'}</p>
+  <div class="days">${DAYS.map((nm,d)=>{
+    const its=active().filter(i=>i.d===d),gs=its.filter(i=>i.g);
+    return `<article class="day ${d===3?'sat':d===4?'sun':''} ${d===ti?'today':''}">
+      <div class="dh"><b>${addD(start,d).getDate()}</b><span>${nm}요일</span>${TAGS[d]?`<em class="tag">${TAGS[d]}</em>`:''}${d===ti?'<em class="tag now">오늘</em>':''}</div>
+      <div class="row"><div class="tx"><small>13 · 21시</small><strong>게헨나</strong><button class="lnk" data-go="${d}">보스별 체크 →</button></div>
+        <div class="tms">${gs.map(g=>{const c=cnt(g.k);return `<button class="tm ${g.clan?'clan':''}" id="c-${g.k}" data-c="${g.k}" aria-pressed="${!!mine[g.k]}" aria-label="${nm}요일 게헨나 ${g.g}시${g.clan?' 클랜':''}">${g.g}시${c?`<sup>${c}</sup>`:''}</button>`}).join('')}</div></div>
+      ${its.filter(i=>!i.g).map(c=>`
+      <div class="row ${c.war?'war':''}"><div class="tx"><small>${c.h}${c.war?' · 셔플':''}</small><strong>${c.t}</strong></div>
+        <span class="cnt">${cnt(c.k)}명</span>
+        <button class="ck" id="c-${c.k}" data-c="${c.k}" aria-pressed="${!!mine[c.k]}" aria-label="${nm}요일 ${c.t} 참여">${CK}</button></div>`).join('')}
+    </article>`}).join('')}</div>
+  <p class="note">빨간 테두리 시간은 토·일 클랜 게헨나(출석 대상)예요. 컨텐츠를 마친 뒤 체크해 주세요.</p>`;
+}
+
+/* ---- 게헨나 보스 ---- */
+function rBoss(){
+  const d=bday,mine=isMe()?att[me]?.b||{}:{};
+  const chip=(id,h)=>{const key=`${d}|${id}|${h}`,c=members.filter(m=>att[m.id]?.b?.[key]).length;
+    return `<button class="tm" id="t-${id}-${h}" data-b="${key}" aria-pressed="${!!mine[key]}">${h}시${c?`<sup>${c}</sup>`:''}</button>`};
+  const my=Object.keys(mine).filter(k=>k.startsWith(d+'|')).length;
+  let h=`<div class="dsel">${DAYS.map((n,i)=>`<button data-d="${i}" aria-pressed="${i===d}" class="${i===3?'sat':i===4?'sun':''}"><small>${n}</small>${addD(start,i).getDate()}</button>`).join('')}</div>
+  <p class="legend">${md(addD(start,d))} ${DAYS[d]}요일 · ★ 1성 13·17·21시 · ★★ 2성 13·21시 · 숫자는 참여 인원${isMe()?` · 내 체크 <b class="y">${my}</b>`:''}</p>`;
+  if(d===3)h+=`<div class="zone three"><h3>토요일 22시 · 3성 보스</h3>${FIELD.map(f=>`
+    <div class="boss"><span class="lv">Lv${f.lv}</span><span class="bn">${f.n}<span class="st">★★★</span><span class="zn">${f.z}</span></span><div class="tms">${chip(f.id,22)}</div></div>`).join('')}</div>`;
+  h+=ZONES.map((z,zi)=>`<div class="zone"><h3>${z.z}<small>${z.b.length}마리 · 순서대로</small></h3>${z.b.map(([lv,n,s],bi)=>`
+    <div class="boss"><span class="lv">${lv?'Lv'+lv:'–'}</span><span class="bn">${n}<span class="st">${'★'.repeat(s)}</span></span>
+    <div class="tms">${HOURS.map(x=>SLOTS[s].includes(x)?chip(`g${zi}_${bi}`,x):'<span class="tm"></span>').join('')}</div></div>`).join('')}</div>`).join('');
+  $('#p-boss').innerHTML=h;
+}
+
+/* ---- 주간 현황 ---- */
+const short=c=>`${DAYS[c.d]} ${c.t.replace('쟁탈전 ','')}`;
+function rows(){const cl=clanItems(),ga=active().filter(i=>i.g);return members.map(m=>{const a=att[m.id]||{},c=a.c||{};return{m,c,n:cl.filter(x=>c[x.k]).length,gn:ga.filter(x=>c[x.k]).length,bn:Object.keys(a.b||{}).length}})
+  .sort((a,b)=>b.n-a.n||b.gn-a.gn||a.m.name.localeCompare(b.m.name,'ko'))}
+function rSum(){
+  const cl=clanItems(),r=rows(),T=cl.length,tot=r.length;
+  const avg=tot?Math.round(r.reduce((s,x)=>s+x.n,0)/(tot*T)*100):0;
+  const full=r.filter(x=>x.n===T).length,gt=r.reduce((s,x)=>s+x.gn,0);
+  $('#stats').innerHTML=[[tot+'명','멤버'],[avg+'%','평균 클랜 출석률'],[full+'명','클랜 컨텐츠 전부 참여'],[gt+'회','게헨나 참여 합계']].map(([b,s])=>`<div class="stat"><b>${b}</b><span>${s}</span></div>`).join('');
+  $('#tbl').innerHTML=tot?`<table class="sum"><thead><tr><th>멤버</th>${cl.map(c=>`<th>${short(c).replace(' ','<br>')}</th>`).join('')}<th>게헨나</th><th>보스</th><th>클랜 출석</th></tr></thead>
+  <tbody>${r.map(x=>`<tr><td>${esc(x.m.name)}</td>${cl.map(c=>x.c[c.k]?'<td class="o">●</td>':'<td class="x0">·</td>').join('')}<td>${x.gn||''}</td><td>${x.bn||''}</td><td><span class="pb"><i style="width:${x.n/T*100}%"></i></span>${x.n}/${T}</td></tr>`).join('')}</tbody>
+  <tfoot><tr><td>참여</td>${cl.map(c=>`<td>${cnt(c.k)}</td>`).join('')}<td>${gt}</td><td>${r.reduce((s,x)=>s+x.bn,0)}</td><td></td></tr></tfoot></table>`:'<p class="note">멤버 관리에서 클랜원을 먼저 추가해 주세요.</p>';
+}
+function summary(){
+  const r=rows(),cl=clanItems(),T=cl.length;
+  let t=`[도둑단 출석 ${md(start)}~${md(addD(start,6))}${isShuffle()?' · 셔플 주간':''}]\n`;
+  for(const c of cl){const ns=r.filter(x=>x.c[c.k]).map(x=>x.m.name);t+=`\n${DAYS[c.d]} ${c.t} (${ns.length}명)\n${ns.join(', ')||'-'}\n`}
+  t+=`\n[개인별 클랜 출석]\n`+r.map(x=>`${x.m.name} ${x.n}/${T}${x.gn?` · 게헨나 ${x.gn}`:''}`).join('\n');
+  return t;
+}
+
+/* ---- 멤버 ---- */
+function rMem(){
+  $('#mcount').textContent=`현재 ${members.length}명 · 삭제는 두 번 눌러 확정`;
+  $('#mlist').innerHTML=members.map(m=>`<li><span>${esc(m.name)}</span><button class="del" id="d-${esc(m.id)}" data-del="${esc(m.id)}" aria-label="${esc(m.name)} 삭제">✕</button></li>`).join('');
+}
+
+function render(){
+  $('#wkl').textContent=`${md(start)} – ${md(addD(start,6))}`;
+  const sh=isShuffle(),b=$('#shf');b.textContent=sh?'셔플(쟁탈전) 주간':'일반 주간';b.classList.toggle('on',sh);
+  const sel=$('#who'),opts='<option value="">선택하세요</option>'+members.map(m=>`<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('');
+  if(loadedM&&sel.dataset.h!==opts){sel.innerHTML=opts;sel.dataset.h=opts}
+  if(loadedM)sel.value=isMe()?me:'';
+  for(const b of document.querySelectorAll('nav button'))b.setAttribute('aria-selected',b.dataset.t===tab);
+  for(const p of ['cal','check','boss','sum','mem'])$('#p-'+p).hidden=p!==tab;
+  const f=document.activeElement?.id;
+  ({cal:rCal,check:rCheck,boss:rBoss,sum:rSum,mem:rMem})[tab]();
+  if(f){const e=document.getElementById(f);if(e&&e!==document.activeElement)e.focus({preventScroll:true})}
+}
+
+document.addEventListener('click',e=>{
+  const t=e.target.closest('button');if(!t)return;
+  if(t.dataset.c)toggle('c',t.dataset.c);
+  else if(t.dataset.b)toggle('b',t.dataset.b);
+  else if(t.dataset.d){bday=+t.dataset.d;render()}
+  else if(t.dataset.go){tab='boss';bday=+t.dataset.go;render();scrollTo(0,0)}
+  else if(t.dataset.t){tab=t.dataset.t;render()}
+  else if(t.id==='prev'||t.id==='next'){if(!store)return;start=addD(start,t.id==='prev'?-7:7);wk=ymd(start);const ti=todayIdx();bday=ti>=0?ti:3;subAtt()}
+  else if(t.dataset.del){
+    if(!t.classList.contains('sure')){t.classList.add('sure');t.textContent='삭제';setTimeout(()=>{t.classList.remove('sure');t.textContent='✕'},3000);return}
+    store.delMember(t.dataset.del).then(()=>flash('삭제했어요')).catch(()=>flash('삭제 권한이 없어요'));
+  }
+  else if(t.id==='copy'){
+    const s=summary(),box=$('#copybox');
+    navigator.clipboard.writeText(s).then(()=>{box.hidden=true;flash('요약을 복사했어요. 카톡에 붙여넣기 하세요')}).catch(()=>{box.value=s;box.hidden=false;box.select();flash('아래 내용을 직접 복사해 주세요')});
+  }
+});
+$('#who').addEventListener('change',e=>{me=e.target.value;try{localStorage.setItem('vamp_me',me)}catch(x){}render()});
+$('#addf').addEventListener('submit',e=>{
+  e.preventDefault();if(!store)return;
+  const inp=$('#nm'),have=new Set(members.map(m=>m.name));
+  const names=[...new Set(inp.value.split(',').map(s=>s.trim()).filter(Boolean))].filter(n=>!have.has(n));
+  if(!names.length){flash(inp.value.trim()?'이미 있는 이름이에요':'닉네임을 입력하세요');return}
+  names.reduce((p,n)=>p.then(()=>store.saveMember({id:'m'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),name:n.slice(0,24)})),Promise.resolve())
+    .then(()=>{inp.value='';flash(`${names.length}명 추가했어요`)}).catch(()=>flash('추가하지 못했어요'));
+});
+
+function boot(s,msg){store=s;status(msg);store.members(a=>{setMembers(a);if(!msg)status('')},onErr);subAtt()}
+render();
+if(window.claude&&window.claude.use){
+  status('불러오는 중…');
+  const slow=setTimeout(()=>status('연결이 느립니다. 잠시만 기다려 주세요…'),10000);
+  Promise.resolve(window.claude.use('db')).catch(()=>null).then(db=>{clearTimeout(slow);db?boot(makeDb(db),''):boot(makeLocal(),'공유 저장소에 연결되지 않아 이 브라우저에만 저장됩니다.')});
+}else if(CONFIG.SCRIPT_URL){status('불러오는 중…');boot(makeGas(CONFIG.SCRIPT_URL),'')}
+else boot(makeLocal(),'공유 저장소가 설정되지 않아 이 브라우저에만 저장됩니다. 설정 방법은 README를 참고하세요.');
+}
+</script>
+</body></html>
